@@ -1,31 +1,43 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from "react";
+import axios from "axios";
+import { Button } from "@mui/material";
+import type { Student } from "./features/students/types";
+import StudentForm from "./features/students/StudentForm";
+import StudentList from "./features/students/StudentList";
+import StudentSearchSortFilter from "./features/students/StudentSearchSortFilter";
+import Loading from "./component/loading";
 
-import { Button } from '@mui/material';
-import type { Student } from './features/students/types';
-import StudentForm from './features/students/StudentForm';
-import StudentList from './features/students/StudentList';
-import StudentSearchSortFilter from './features/students/StudentSearchSortFilter';
-
-const initialData: Student[] = [
-  { id: '1', name: 'Nguyễn Văn An', age: 16, grade: '10A1' },
-  { id: '2', name: 'Trần Thị Bình', age: 17, grade: '11B1' },
-  { id: '3', name: 'Lê Văn Cường', age: 15, grade: '10A2' },
-];
+const API_URL = "http://localhost:8080/students";
 
 const App: React.FC = () => {
-  const [students, setStudents] = useState<Student[]>(initialData);
+  const [students, setStudents] = useState<Student[]>([]);
   const [openForm, setOpenForm] = useState(false);
-  const [editing, setEditing] = useState<Partial<Student> | undefined>(undefined);
+  const [editing, setEditing] = useState<Partial<Student> | undefined>(
+    undefined
+  );
 
   // Search / filter / sort state
-  const [search, setSearch] = useState('');
-  const [gradeFilter, setGradeFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'name' | 'age'>('name');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [search, setSearch] = useState("");
+  const [gradeFilter, setGradeFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"name" | "age">("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  const [loading, setLoading] = useState(true);
+  // Lấy dữ liệu từ server khi load
+  useEffect(() => {
+    setLoading(true);
+    setTimeout(() => {
+      axios
+        .get<Student[]>(API_URL)
+        .then((res) => setStudents(res.data))
+        .catch((err) => console.error("Lỗi khi fetch dữ liệu:", err))
+        .finally(() => setLoading(false));
+    }, 2000);
+    
+  }, []);
 
   const grades = useMemo(() => {
-    const g = Array.from(new Set(students.map((s) => s.grade))).sort();
-    return g;
+    return Array.from(new Set(students.map((s) => s.grade))).sort();
   }, [students]);
 
   const handleAddClick = () => {
@@ -33,26 +45,41 @@ const App: React.FC = () => {
     setOpenForm(true);
   };
 
-  const handleSubmit = (data: {
+  // Thêm hoặc sửa
+  const handleSubmit = async (data: {
     id?: string;
     name: string;
     age: number;
     grade: string;
   }) => {
-    if (data.id) {
-      // update
-      setStudents((prev) =>
-        prev.map((p) => (p.id === data.id ? ({ ...p, ...data } as Student) : p)),
-      );
-    } else {
-      // create
-      const id = Date.now().toString();
-      setStudents((prev) => [
-        { id, name: data.name, age: data.age, grade: data.grade },
-        ...prev,
-      ]);
+    try {
+      if (data.id) {
+        // update
+        const res = await axios.put<Student>(`${API_URL}/${data.id}`, data);
+        setStudents((prev) =>
+          prev.map((p) => (p.id === data.id ? res.data : p))
+        );
+      } else {
+        // create
+        const newStudent = { id: Date.now().toString(), ...data };
+        const res = await axios.post<Student>(API_URL, newStudent);
+        setStudents((prev) => [res.data, ...prev]);
+      }
+      setOpenForm(false);
+    } catch (err) {
+      console.error("Lỗi khi lưu dữ liệu:", err);
     }
-    setOpenForm(false);
+  };
+
+  // Xoá
+  const handleDelete = async (id: string) => {
+    if (!confirm("Xác nhận xóa học sinh?")) return;
+    try {
+      await axios.delete(`${API_URL}/${id}`);
+      setStudents((prev) => prev.filter((p) => p.id !== id));
+    } catch (err) {
+      console.error("Lỗi khi xóa:", err);
+    }
   };
 
   const handleEdit = (s: Student) => {
@@ -60,19 +87,13 @@ const App: React.FC = () => {
     setOpenForm(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (!confirm('Xác nhận xóa học sinh?')) return;
-    setStudents((prev) => prev.filter((p) => p.id !== id));
-  };
-
   const handleClearFilters = () => {
-    setSearch('');
-    setGradeFilter('all');
-    setSortBy('name');
-    setSortDir('asc');
+    setSearch("");
+    setGradeFilter("all");
+    setSortBy("name");
+    setSortDir("asc");
   };
 
-  // Selector logic: apply search, filter, sort
   const filteredSorted = useMemo(() => {
     let out = students.slice();
 
@@ -81,17 +102,17 @@ const App: React.FC = () => {
       out = out.filter((s) => s.name.toLowerCase().includes(q));
     }
 
-    if (gradeFilter !== 'all') {
+    if (gradeFilter !== "all") {
       out = out.filter((s) => s.grade === gradeFilter);
     }
 
     out.sort((a, b) => {
-      if (sortBy === 'name') {
+      if (sortBy === "name") {
         const r = a.name.localeCompare(b.name);
-        return sortDir === 'asc' ? r : -r;
+        return sortDir === "asc" ? r : -r;
       } else {
         const r = a.age - b.age;
-        return sortDir === 'asc' ? r : -r;
+        return sortDir === "asc" ? r : -r;
       }
     });
 
@@ -124,11 +145,15 @@ const App: React.FC = () => {
       />
 
       <div className="mt-6">
-        <StudentList
-          students={filteredSorted}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
+        {loading ? (
+          <Loading />
+        ) : (
+          <StudentList
+            students={filteredSorted}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
       </div>
 
       <StudentForm

@@ -2,6 +2,7 @@ import React from 'react';
 import type { Student } from './types';
 import StudentItem from './StudentItem';
 
+
 interface Props {
   students: Student[];
   onEdit: (s: Student) => void;

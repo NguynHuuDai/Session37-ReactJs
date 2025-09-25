@@ -5,53 +5,90 @@ import {
   DialogContent,
   DialogTitle,
   TextField,
-} from '@mui/material';
-import React, { useEffect, useState } from 'react';
+} from "@mui/material";
+import React, { useEffect, useState } from "react";
 
-import type { Student } from './types';
+import type { Student } from "./types";
 
 interface Props {
   open: boolean;
   initial?: Partial<Student>;
   onClose: () => void;
-  onSubmit: (data: { id?: string; name: string; age: number; grade: string }) => void;
+  onSubmit: (data: {
+    id?: string;
+    name: string;
+    age: number;
+    grade: string;
+  }) => void;
 }
 
-const StudentForm: React.FC<Props> = ({ open, initial = {}, onClose, onSubmit }) => {
-  const [name, setName] = useState(initial.name ?? '');
+const StudentForm: React.FC<Props> = ({
+  open,
+  initial = {},
+  onClose,
+  onSubmit,
+}) => {
+  const [name, setName] = useState(initial.name ?? "");
   const [age, setAge] = useState(initial.age ?? 16);
-  const [grade, setGrade] = useState(initial.grade ?? '');
+  const [grade, setGrade] = useState(initial.grade ?? "");
+
+  const [errors, setErrors] = useState<{
+    name?: string;
+    age?: string;
+    grade?: string;
+  }>({});
 
   useEffect(() => {
-    setName(initial.name ?? '');
+    setName(initial.name ?? "");
     setAge(initial.age ?? 16);
-    setGrade(initial.grade ?? '');
+    setGrade(initial.grade ?? "");
+    setErrors({});
   }, [initial, open]);
+
+  const validate = () => {
+    const newErrors: { name?: string; age?: string; grade?: string } = {};
+
+    if (!name.trim()) {
+      newErrors.name = "Name không được bỏ trống";
+    }
+
+    if (!age || age <= 0) {
+      newErrors.age = "Age không được trống";
+    }
+
+    if (!grade.trim()) {
+      newErrors.grade = "Grade không được bỏ trống";
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!validate()) return;
+
     onSubmit({
       id: initial.id,
       name: name.trim(),
       age: Number(age),
       grade: grade.trim(),
     });
-    // do not close here if you want parent to decide; we'll close after onSubmit in demo
   };
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>{initial.id ? 'Edit Student' : 'Add Student'}</DialogTitle>
+        <DialogTitle>{initial.id ? "Edit Student" : "Add Student"}</DialogTitle>
         <DialogContent className="flex flex-col gap-[15px] space-y-4 !pt-2">
           <TextField
             label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             fullWidth
-            required
             autoFocus
+            error={!!errors.name}
+            helperText={errors.name}
           />
           <TextField
             label="Age"
@@ -59,7 +96,9 @@ const StudentForm: React.FC<Props> = ({ open, initial = {}, onClose, onSubmit })
             value={age}
             onChange={(e) => setAge(Number(e.target.value))}
             fullWidth
-            inputProps={{ min: 1 }}
+            
+            error={!!errors.age}
+            helperText={errors.age}
           />
           <TextField
             label="Grade"
@@ -67,13 +106,15 @@ const StudentForm: React.FC<Props> = ({ open, initial = {}, onClose, onSubmit })
             onChange={(e) => setGrade(e.target.value)}
             fullWidth
             placeholder="e.g. 10A1"
+            error={!!errors.grade}
+            helperText={errors.grade}
           />
         </DialogContent>
 
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="contained" color="primary">
-            {initial.id ? 'Save' : 'Add'}
+            {initial.id ? "Save" : "Add"}
           </Button>
         </DialogActions>
       </form>
